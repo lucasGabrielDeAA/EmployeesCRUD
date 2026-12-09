@@ -1,0 +1,7 @@
+spring:
+  config:
+    import: ""
+  datasource:
+    password: test-placeholder
+  mongodb:
+    uri: mongodb://localhost:27017/employee_audit_test
