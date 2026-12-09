@@ -34,7 +34,7 @@ flowchart LR
 
 ## Integração com `notification-service`
 
-> **Importante:** Para o funcionamento completo do fluxo de criação de funcionários (`POST /employees`), o microserviço irmão **[`notification-service`](https://github.com/lucasGabrielDeAA/EmployeesNotificationService/README.md)** (`http://localhost:8081`) **deve estar em execução** junto com este projeto.
+> **Importante:** Para o funcionamento completo do fluxo de criação de funcionários (`POST /employees`), o microserviço irmão **[`notification-service`](https://github.com/lucasGabrielDeAA/EmployeesNotificationService)** (`http://localhost:8081`) **deve estar em execução** junto com este projeto.
 
 - Ao criar um funcionário em `POST /employees`, o `employee-service` persiste no PostgreSQL, grava o log `CREATE` no MongoDB e publica `EmployeeCreatedEvent` no tópico Kafka `employee.created` (`TransactionPhase.AFTER_COMMIT`).
 - O `notification-service` consome esse tópico, garante idempotência por `eventId`, registra a notificação (`SENT` ou `FAILED_DLT` após retries) e a expõe em `GET http://localhost:8081/notifications`.
