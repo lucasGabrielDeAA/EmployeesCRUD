@@ -1,0 +1,31 @@
+spring:
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+  application:
+    name: employee
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:employeedb}
+    username: ${POSTGRES_USER:employee_admin}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  mongodb:
+    uri: mongodb://${MONGO_USER:mongo_admin}:${MONGO_PASSWORD}@localhost:${MONGO_PORT:27017}/${MONGO_DB:employee_audit}?authSource=admin
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+security:
+  jwt:
+    secret: ${JWT_SECRET:Y2hhdmUtc2VjcmV0YS1sb2NhbC1wYXJhLWRldi1jb20tMjU2LWJpdHMtZGUtdGFtYW5obw==}
+    expiration-ms: 3600000
