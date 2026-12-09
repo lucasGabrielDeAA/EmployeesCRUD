@@ -1,0 +1,651 @@
+{
+	"info": {
+		"_postman_id": "d8e4b6c2-7f3a-4c1b-9e2d-5a8f1c3b7e90",
+		"name": "Employee API",
+		"description": "Postman Collection v2.1 completa: Auth (JWT), Employees CRUD, Spring Batch CSV Import e Notification Service (Kafka).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{ "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+		{ "key": "notificationBaseUrl", "value": "http://localhost:8081", "type": "string" },
+		{ "key": "employeeId", "value": "1", "type": "string" },
+		{ "key": "adminUsername", "value": "admin", "type": "string" },
+		{ "key": "adminPassword", "value": "admin123", "type": "string" },
+		{ "key": "userUsername", "value": "viewer", "type": "string" },
+		{ "key": "userPassword", "value": "viewer123", "type": "string" },
+		{ "key": "authToken", "value": "", "type": "string" },
+		{ "key": "userToken", "value": "", "type": "string" }
+	],
+	"item": [
+		{
+			"name": "1. Auth",
+			"description": "Registro e login JWT (públicos). Os logins salvam automaticamente `authToken` (ADMIN) e `userToken` (USER).",
+			"item": [
+				{
+					"name": "Register Admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201 Created or 409 Conflict (already exists)', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"{{adminUsername}}\",\n    \"password\": \"{{adminPassword}}\",\n    \"role\": \"ROLE_ADMIN\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "register"]
+						},
+						"description": "Cria usuário com `ROLE_ADMIN`. Retorna `201 Created` ou `409 Conflict` se já existir."
+					},
+					"response": [
+						{
+							"name": "201 Created",
+							"originalRequest": {
+								"method": "POST",
+								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"body": { "mode": "raw", "raw": "{\"username\":\"admin\",\"password\":\"admin123\",\"role\":\"ROLE_ADMIN\"}" },
+								"url": { "raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"] }
+							},
+							"status": "Created",
+							"code": 201,
+							"_postman_previewlanguage": "plain",
+							"header": [],
+							"body": ""
+						}
+					]
+				},
+				{
+					"name": "Register User (Read-Only)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201 Created or 409 Conflict (already exists)', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"{{userUsername}}\",\n    \"password\": \"{{userPassword}}\",\n    \"role\": \"ROLE_USER\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "register"]
+						},
+						"description": "Cria usuário com `ROLE_USER` (acesso apenas a `GET /employees/**`)."
+					},
+					"response": []
+				},
+				{
+					"name": "Login Admin (Existing User)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200 OK', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('JWT token returned and stored in authToken', function () {",
+									"    pm.response.to.be.json;",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('token').that.is.a('string').and.not.empty;",
+									"    pm.expect(body.token.split('.')).to.have.lengthOf(3);",
+									"    pm.collectionVariables.set('authToken', body.token);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"{{adminUsername}}\",\n    \"password\": \"{{adminPassword}}\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Autentica usuário existente (`{{adminUsername}}`) e grava o JWT na variável `{{authToken}}`."
+					},
+					"response": [
+						{
+							"name": "200 OK - JWT Token",
+							"originalRequest": {
+								"method": "POST",
+								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"body": { "mode": "raw", "raw": "{\"username\":\"admin\",\"password\":\"admin123\"}" },
+								"url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [{ "key": "Content-Type", "value": "application/json" }],
+							"body": "{\n    \"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIlJPTEVfQURNSU4iXX0.signature\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Login User (Existing User)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200 OK', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('JWT token returned and stored in userToken', function () {",
+									"    pm.response.to.be.json;",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('token').that.is.a('string').and.not.empty;",
+									"    pm.expect(body.token.split('.')).to.have.lengthOf(3);",
+									"    pm.collectionVariables.set('userToken', body.token);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"{{userUsername}}\",\n    \"password\": \"{{userPassword}}\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Autentica usuário existente (`{{userUsername}}`) com `ROLE_USER` e salva em `{{userToken}}`."
+					},
+					"response": []
+				},
+				{
+					"name": "Login Invalid Credentials (Negative Test)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 401 or 403 for invalid credentials', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"{{adminUsername}}\",\n    \"password\": \"senha-incorreta\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "login"]
+						},
+						"description": "Valida rejeição de senha incorreta para usuário existente."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. Employees",
+			"description": "Endpoints protegidos por JWT em `EmployeeController` (`/employees`). `GET` aceita `USER`/`ADMIN`; escrita exige `ADMIN`.",
+			"auth": {
+				"type": "bearer",
+				"bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+			},
+			"item": [
+				{
+					"name": "Get All Employees",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is a JSON array of EmployeeResponse', function () {",
+									"    pm.response.to.be.json;",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.be.an('array');",
+									"    if (body.length > 0) {",
+									"        pm.expect(body[0]).to.have.all.keys('id', 'firstName', 'lastName', 'email');",
+									"    }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"url": {
+							"raw": "{{baseUrl}}/employees",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees"]
+						},
+						"description": "Lista todos os funcionários (`GET /employees`). Aceita `ROLE_USER` ou `ROLE_ADMIN`."
+					},
+					"response": [
+						{
+							"name": "200 OK - Lista de funcionários",
+							"originalRequest": {
+								"method": "GET",
+								"header": [{ "key": "Accept", "value": "application/json" }],
+								"url": { "raw": "{{baseUrl}}/employees", "host": ["{{baseUrl}}"], "path": ["employees"] }
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [{ "key": "Content-Type", "value": "application/json" }],
+							"body": "[\n    {\n        \"id\": 1,\n        \"firstName\": \"Joselito\",\n        \"lastName\": \"Sem Noção\",\n        \"email\": \"joselito_sn@gmail.com\"\n    }\n]"
+						}
+					]
+				},
+				{
+					"name": "Get Employee by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200 or 404', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    pm.test('Employee payload has expected schema', function () {",
+									"        pm.response.to.be.json;",
+									"        const body = pm.response.json();",
+									"        pm.expect(body).to.have.all.keys('id', 'firstName', 'lastName', 'email');",
+									"        pm.expect(body.id).to.be.a('number');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"url": {
+							"raw": "{{baseUrl}}/employees/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees", ":id"],
+							"variable": [{ "key": "id", "value": "{{employeeId}}", "description": "ID numérico (Long) do funcionário" }]
+						},
+						"description": "Busca funcionário por ID (`GET /employees/{id}`). Retorna `200 OK` ou `404 Not Found`."
+					},
+					"response": []
+				},
+				{
+					"name": "Add Employee (ADMIN)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201, 400, or 409', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([201, 400, 409]);",
+									"});",
+									"",
+									"if (pm.response.code === 201) {",
+									"    pm.test('Location header and EmployeeResponse body are valid', function () {",
+									"        pm.response.to.have.header('Location');",
+									"        pm.expect(pm.response.headers.get('Location')).to.match(/\\/employees\\/\\d+$/);",
+									"        pm.response.to.be.json;",
+									"        const body = pm.response.json();",
+									"        pm.expect(body).to.have.all.keys('id', 'firstName', 'lastName', 'email');",
+									"        pm.collectionVariables.set('employeeId', String(body.id));",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"firstName\": \"Ana\",\n    \"lastName\": \"Silva\",\n    \"email\": \"ana.silva@example.com\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/employees",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees"]
+						},
+						"description": "Cria funcionário (`ROLE_ADMIN`), grava auditoria `CREATE` no MongoDB e publica `EmployeeCreatedEvent` no Kafka."
+					},
+					"response": []
+				},
+				{
+					"name": "Add Employee as USER (Expect 403 Forbidden)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('ROLE_USER cannot create employees (403 Forbidden)', function () {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+						},
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"firstName\": \"Sem\",\n    \"lastName\": \"Permissao\",\n    \"email\": \"sem.permissao@example.com\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/employees",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees"]
+						},
+						"description": "Usa `{{userToken}}` (`ROLE_USER`) para validar bloqueio RBAC (`403 Forbidden`)."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Employee (ADMIN)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200, 400, 404, or 409', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 400, 404, 409]);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    pm.test('Updated employee payload has expected schema', function () {",
+									"        pm.response.to.be.json;",
+									"        const body = pm.response.json();",
+									"        pm.expect(body).to.have.all.keys('id', 'firstName', 'lastName', 'email');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json", "type": "text" },
+							{ "key": "Accept", "value": "application/json", "type": "text" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"firstName\": \"Ana\",\n    \"lastName\": \"Souza\",\n    \"email\": \"ana.souza@example.com\"\n}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/employees/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees", ":id"],
+							"variable": [{ "key": "id", "value": "{{employeeId}}" }]
+						},
+						"description": "Atualiza funcionário (`ROLE_ADMIN`) e registra `UPDATE` no MongoDB."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Employee (ADMIN)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 204 or 404', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([204, 404]);",
+									"});",
+									"",
+									"if (pm.response.code === 204) {",
+									"    pm.test('Response body is empty', function () {",
+									"        pm.expect(pm.response.text()).to.eql('');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"url": {
+							"raw": "{{baseUrl}}/employees/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees", ":id"],
+							"variable": [{ "key": "id", "value": "{{employeeId}}" }]
+						},
+						"description": "Remove funcionário (`ROLE_ADMIN`) e registra `DELETE` no MongoDB."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Batch Import (Spring Batch)",
+			"description": "Importação em lote via CSV (`EmployeeImportController` — exige `ROLE_ADMIN`).",
+			"auth": {
+				"type": "bearer",
+				"bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+			},
+			"item": [
+				{
+					"name": "Import Default CSV (classpath:data/employees.csv)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 202 Accepted', function () {",
+									"    pm.response.to.have.status(202);",
+									"});",
+									"",
+									"pm.test('Batch job completed with summary metrics', function () {",
+									"    pm.response.to.be.json;",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.all.keys('jobExecutionId', 'status', 'readCount', 'writeCount', 'skipCount');",
+									"    pm.expect(body.status).to.eql('COMPLETED');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"url": {
+							"raw": "{{baseUrl}}/employees/import",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees", "import"]
+						},
+						"description": "Dispara `importEmployeesJob` usando `src/main/resources/data/employees.csv` (insere válidos, filtra duplicados e grava `BATCH_SKIP` no MongoDB)."
+					},
+					"response": [
+						{
+							"name": "202 Accepted - Job Completed",
+							"originalRequest": {
+								"method": "POST",
+								"header": [{ "key": "Accept", "value": "application/json" }],
+								"url": { "raw": "{{baseUrl}}/employees/import", "host": ["{{baseUrl}}"], "path": ["employees", "import"] }
+							},
+							"status": "Accepted",
+							"code": 202,
+							"_postman_previewlanguage": "json",
+							"header": [{ "key": "Content-Type", "value": "application/json" }],
+							"body": "{\n    \"jobExecutionId\": 1,\n    \"status\": \"COMPLETED\",\n    \"readCount\": 5,\n    \"writeCount\": 3,\n    \"skipCount\": 1\n}"
+						}
+					]
+				},
+				{
+					"name": "Import Upload CSV (multipart/form-data)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 202 Accepted', function () {",
+									"    pm.response.to.have.status(202);",
+									"});",
+									"",
+									"pm.test('Batch job completed', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status).to.eql('COMPLETED');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "src/main/resources/data/employees.csv",
+									"description": "Selecione um arquivo .csv com cabeçalho firstName,lastName,email"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/employees/import",
+							"host": ["{{baseUrl}}"],
+							"path": ["employees", "import"]
+						},
+						"description": "Envia um arquivo `.csv` via `multipart/form-data` para o `importEmployeesJob`."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "4. Notifications (Microserviço Kafka :8081)",
+			"description": "Consulta logs de notificação consumidos do tópico Kafka `employee.created` pelo `notification-service`.",
+			"item": [
+				{
+					"name": "Get All Notifications",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200 OK', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is a JSON array of NotificationLog', function () {",
+									"    pm.response.to.be.json;",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.be.an('array');",
+									"    if (body.length > 0) {",
+									"        pm.expect(body[0]).to.include.keys('eventId', 'employeeId', 'email', 'status', 'processedAt');",
+									"    }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+						"url": {
+							"raw": "{{notificationBaseUrl}}/notifications",
+							"host": ["{{notificationBaseUrl}}"],
+							"path": ["notifications"]
+						},
+						"description": "Lista notificações processadas (`SENT` ou `FAILED_DLT`) em `http://localhost:8081/notifications`."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
